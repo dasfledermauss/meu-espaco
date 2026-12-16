@@ -20,6 +20,7 @@ O que cobre hoje:
 - Correios: "Enviar pelo Correios" no menu da Wishlist e do Mural;
 - Abas: Imagens no Mural e Radar na Biblioteca;
 - Radar: cadastrar alerta, base na primeira busca, novidade na segunda, marcar visto, guardar em Links (busca simulada);
+- Ponto: motor de cálculo com contas conferidas à mão (`tests/ponto_calc_teste.js`) e fluxo na tela (configurar, registrar, editar dia, tolerância, banco, contraste);
 - Radar: leitura dos feeds no `servidor.py` e no `api/radar.js` (`tests/radar_teste.py`, `tests/radar_js_teste.mjs`);
 - excluir cria a lápide e o item não volta ao recarregar;
 - wishlist em lote (um link por linha, repetido pulado);

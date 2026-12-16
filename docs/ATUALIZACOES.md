@@ -8,6 +8,13 @@ Como escrever: uma linha por novidade, do jeito que a pessoa percebe na tela —
 
 ---
 
+## 5.82 — 16/12/2026 · Ponto: calculadora de jornada (CLT)
+
+- Nova aba Ponto na Agenda: lance os horários do dia (ou toque em “Registrar agora”) e veja o que contou, o saldo, extras, noturno e avisos.
+- Tolerância da CLT (5 min por marcação, 10 min no dia), intervalo mínimo, descanso de 11h entre jornadas, hora extra de 50% e 100%, adicional e hora reduzida noturna.
+- Banco de horas com prazo de 6 ou 12 meses: saldo, dívida e aviso de horas vencidas. Períodos de fechamento do mês configuráveis, feriados nacionais já incluídos.
+- Cada dia mostra a conta passo a passo. Estimativa em reais opcional, sem DSR. Não é assessoria jurídica.
+
 ## 5.81 — 18/11/2026 · Radar de palavras-chave e Imagens no Mural
 
 - **Radar** (aba da Biblioteca): alertas por palavra-chave, como o Google Alerts. Busca Google Notícias, Bing Notícias e, se marcado, repositórios do GitHub; de hora em hora enquanto o Tyba está aberto, e ao abrir. A primeira busca só forma a base; depois aparece só o que é novo, com contagem na aba. Guardar em Links, dispensar, pausar, remover. Ver `docs/RADAR.md`.

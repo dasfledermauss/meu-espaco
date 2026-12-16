@@ -10,6 +10,12 @@
    neste navegador, e pode ser reaberto pelo menu da foto de perfil. */
 window.ATUALIZACOES = [
   {
+    versao: '5.82',
+    data: '2026-12-16',
+    titulo: 'Ponto: calculadora de jornada (CLT)',
+    itens: ['Nova aba Ponto na Agenda: lance os horários do dia (ou toque em “Registrar agora”) e veja o que contou, o saldo, extras, noturno e avisos.', 'Tolerância da CLT (5 min por marcação, 10 min no dia), intervalo mínimo, descanso de 11h entre jornadas, hora extra de 50% e 100%, adicional e hora reduzida noturna.', 'Banco de horas com prazo de 6 ou 12 meses: saldo, dívida e aviso de horas vencidas. Períodos de fechamento do mês configuráveis, feriados nacionais já incluídos.', 'Cada dia mostra a conta passo a passo. Estimativa em reais opcional, sem DSR. Não é assessoria jurídica.']
+  },
+  {
     versao: '5.81',
     data: '2026-11-18',
     titulo: 'Radar de palavras-chave e Imagens no Mural',

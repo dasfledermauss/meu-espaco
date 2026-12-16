@@ -350,6 +350,75 @@ const TESTES = {
       await ctx.close();
     }
   },
+  async 'ponto: motor de cálculo (contas conferidas à mão)'() {
+    const r = require('child_process').spawnSync('node', [path.join(__dirname, 'ponto_calc_teste.js')], { encoding: 'utf8' });
+    conferir(r.status === 0, 'pontocalc.js: ' + ((r.stdout || '').trim().split('\n').pop() || '') + (r.status ? ' ' + (r.stderr || '').split('\n').filter((l) => /Error|esperado|actual|expected|\+|-/.test(l)).slice(0, 6).join(' | ') : ''));
+  },
+  async 'ponto: aba na Agenda, configurar, registrar, editar dia, tolerância e banco de horas'(b) {
+    const lum = (c) => { const v = c.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    for (const [w, modo] of [[1280, 'claro'], [1280, 'escuro'], [390, 'claro'], [390, 'escuro']]) {
+      const { p, ctx } = await pagina(b, { w, modo });
+      const tag = `${modo} ${w}px`;
+      await p.goto(BASE + '#/agenda'); await p.waitForTimeout(400);
+      conferir(await p.$$eval('.abas-pag a[href="#/ponto"]', (a) => a.length) === 1, `${tag}: Ponto é aba da Agenda`);
+      await p.goto(BASE + '#/ponto'); await p.waitForTimeout(500);
+      conferir(await p.$$eval('.pt-config', (a) => a.length) === 1 && await p.$$eval('.pt-hoje', (a) => a.length) === 0, `${tag}: primeira visita abre a configuração`);
+      const ini = await p.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01'; });
+      await p.click('.pt-atalhos [data-p="40"]'); await p.waitForTimeout(250);
+      await p.fill('.pt-config input[name=he]', '08:00'); await p.fill('.pt-config input[name=hs]', '17:00');
+      await p.check('.pt-config input[name=bancoAtivo]'); await p.fill('.pt-config input[name=bancoInicio]', ini);
+      await p.click('.pt-config button[type=submit]'); await p.waitForTimeout(400);
+      let e = await estado(p);
+      conferir(e.perfil.ponto && e.perfil.ponto.iniciado && e.perfil.ponto.config.jornada[1] === 480 && e.perfil.ponto.config.banco.ativo && e.perfil.ponto.config.horario.e === '08:00', `${tag}: configuração guardada no perfil`);
+      conferir(await p.$$eval('.pt-config', (a) => a.length) === 0 && await p.$$eval('.pt-hoje', (a) => a.length) === 1, `${tag}: depois de guardar mostra o Hoje`);
+      await p.click('.pt-bater'); await p.waitForTimeout(300);
+      e = await estado(p);
+      const hoje = await p.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); });
+      conferir(e.perfil.ponto.dias[hoje] && e.perfil.ponto.dias[hoje].m.length === 1 && /^\d\d:\d\d$/.test(e.perfil.ponto.dias[hoje].m[0]), `${tag}: Registrar agora guarda o horário de hoje`);
+      conferir(/Registrar saída p\/ intervalo/.test(await p.textContent('.pt-bater')), `${tag}: o botão passa a oferecer a próxima marcação`);
+      /* dois dias úteis comuns do período: 1º com tolerância (saldo 0), 2º com 1h extra (vai pro banco) */
+      const dias = await p.evaluate(() => [...document.querySelectorAll('button.pt-dia')].filter((x) => /^(seg|ter|qua|qui)$/.test(x.querySelector('.pt-data em').textContent) && !x.querySelector('.pt-tags') && !x.classList.contains('hoje')).slice(0, 2).map((x) => x.dataset.d));
+      const preencher = async (iso, m) => {
+        await p.click(`button.pt-dia[data-d="${iso}"]`); await p.waitForTimeout(250);
+        for (let i = 0; i < 4; i++) await p.fill(`.pt-editor input[name=m${i}]`, m[i]);
+        await p.click('.pt-editor button[type=submit]'); await p.waitForTimeout(350);
+      };
+      if (dias.length === 2) {
+        await preencher(dias[0], ['08:03', '12:00', '13:00', '17:02']);
+        await preencher(dias[1], ['08:00', '12:00', '13:00', '18:00']);
+        const l = await p.evaluate((d) => [...d].map((iso) => { const r = document.querySelector(`button.pt-dia[data-d="${iso}"]`); return { contado: r.querySelector('.pt-contado').textContent, chip: r.querySelector('.pt-chip').textContent }; }), dias);
+        conferir(l[0].contado === '8:00' && l[0].chip === '0:00', `${tag}: 08:03–17:02 fica dentro da tolerância e conta 8:00 (${JSON.stringify(l[0])})`);
+        conferir(l[1].contado === '9:00' && l[1].chip === '+1:00', `${tag}: 1h extra aparece como +1:00 (${JSON.stringify(l[1])})`);
+        conferir(/\+1:00/.test(await p.textContent('.pt-banco-saldo')), `${tag}: a hora extra vai pro banco de horas`);
+        await p.click(`button.pt-dia[data-d="${dias[0]}"]`); await p.waitForTimeout(250);
+        conferir(/Tolerância/.test(await p.textContent('.pt-memoria')), `${tag}: o editor mostra como o dia foi calculado`);
+        const cor = await p.evaluate(() => {
+          const cv = document.createElement('canvas'); cv.width = cv.height = 1; const cx = cv.getContext('2d', { willReadFrequently: true });
+          const num = (css) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = css; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return { c: [d[0], d[1], d[2]], a: d[3] / 255 }; };
+          const fundo = num(getComputedStyle(document.querySelector('.pt-hoje')).backgroundColor).c;
+          const par = (sel) => { const el = document.querySelector(sel); if (!el) return null; const t = num(getComputedStyle(el).color).c, f = num(getComputedStyle(el).backgroundColor); const bg = f.c.map((x, i) => x * f.a + fundo[i] * (1 - f.a)); return { t, bg }; };
+          return { pos: par('.pt-chip.pt-pos'), zero: par('.pt-chip.pt-zero'), banco: par('.pt-banco-saldo'), fundo };
+        });
+        const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+        const f = cor.fundo;
+        if (cor.pos) conferir(ratio(cor.pos.t, cor.pos.bg) >= 4.5, `${tag}: contraste do saldo positivo ≥ 4.5 (${ratio(cor.pos.t, cor.pos.bg).toFixed(2)})`);
+        if (cor.banco) conferir(ratio(cor.banco.t, f) >= 4.5, `${tag}: contraste do saldo do banco ≥ 4.5 (${ratio(cor.banco.t, f).toFixed(2)})`);
+        if (cor.zero) conferir(ratio(cor.zero.t, cor.zero.bg) >= 4.5, `${tag}: contraste do saldo zero ≥ 4.5 (${ratio(cor.zero.t, cor.zero.bg).toFixed(2)})`);
+        /* limpar e voltar */
+        await p.click('.pt-editor [data-act=ponto-limpar]'); await p.waitForTimeout(300);
+        conferir(!(await estado(p)).perfil.ponto.dias[dias[0]], `${tag}: Limpar dia apaga o registro`);
+      } else conferir(true, `${tag}: (poucos dias úteis comuns neste período, passo pulado)`);
+      /* navegação de período */
+      await p.click('[data-act=ponto-prev]'); await p.waitForTimeout(250);
+      conferir(await p.$$eval('[data-act=ponto-hoje]', (a) => a.length) === 1, `${tag}: período anterior mostra “Voltar para hoje”`);
+      await p.click('[data-act=ponto-hoje]'); await p.waitForTimeout(250);
+      conferir(await p.$$eval('.pt-hoje', (a) => a.length) === 1, `${tag}: voltar para hoje`);
+      const [sw, iw] = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+      conferir(sw <= iw, `${tag}: sem scroll lateral (${sw} ≤ ${iw})`);
+      if (process.env.CAPTURAS) await p.screenshot({ path: `/tmp/ponto-${modo}-${w}.png`, fullPage: true });
+      conferir(!p.erros.length, `${tag}: sem erros de script ${p.erros.join('|')}`); await ctx.close();
+    }
+  },
   async 'cabeçalho do feed com "Selecionar" só em ícone no celular'(b) {
     const { p, ctx } = await pagina(b, { w: 390 });
     await p.goto(BASE + '#/inicio'); await p.waitForTimeout(500);

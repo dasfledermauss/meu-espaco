@@ -1329,10 +1329,10 @@
   });
   /* A ordem das áreas fica no perfil: arrastar muda, e áreas novas entram no fim. */
   /* A barra tem 9 áreas (com o Correios). Agenda e Biblioteca reúnem várias páginas, que aparecem como abas no alto da tela. */
-  const GRUPO_DE = { agenda: 'agenda', tarefas: 'agenda', lembretes: 'agenda', mural: 'mural', imagens: 'mural', biblioteca: 'biblioteca', links: 'biblioteca', radar: 'biblioteca', estudos: 'biblioteca' };
-  const ABAS = { agenda: ['agenda', 'tarefas', 'lembretes'], mural: ['mural', 'imagens'], biblioteca: ['biblioteca', 'links', 'radar', 'estudos'] };
-  const ABA_NOME = { agenda: 'Calendário', tarefas: 'Tarefas', lembretes: 'Lembretes', mural: 'Notas', imagens: 'Imagens', biblioteca: 'Livros e filmes', links: 'Links', radar: 'Radar', estudos: 'Estudos' };
-  const ABA_QTD = () => ({ agenda: '', tarefas: tarefasAbertas().length, lembretes: pendentes().length, biblioteca: doTipo('midia').length,
+  const GRUPO_DE = { agenda: 'agenda', tarefas: 'agenda', lembretes: 'agenda', ponto: 'agenda', mural: 'mural', imagens: 'mural', biblioteca: 'biblioteca', links: 'biblioteca', radar: 'biblioteca', estudos: 'biblioteca' };
+  const ABAS = { agenda: ['agenda', 'tarefas', 'lembretes', 'ponto'], mural: ['mural', 'imagens'], biblioteca: ['biblioteca', 'links', 'radar', 'estudos'] };
+  const ABA_NOME = { agenda: 'Calendário', tarefas: 'Tarefas', lembretes: 'Lembretes', ponto: 'Ponto', mural: 'Notas', imagens: 'Imagens', biblioteca: 'Livros e filmes', links: 'Links', radar: 'Radar', estudos: 'Estudos' };
+  const ABA_QTD = () => ({ agenda: '', ponto: '', tarefas: tarefasAbertas().length, lembretes: pendentes().length, biblioteca: doTipo('midia').length,
     mural: doTipo('nota').length, links: doTipo('link').length, radar: TR.pendentes() || '', imagens: doTipo('imagem').length, estudos: doTipo('artigo').length });
   const AREAS = () => [['inicio', 'Início', 'home-simple', ''], ['agenda', 'Agenda', 'calendar', tarefasAbertas().length + pendentes().length],
     ['mural', 'Mural', 'journal-page', doTipo('nota').length + doTipo('imagem').length], ['musicas', 'Músicas', 'ytmusic', musicas().length],
@@ -2287,7 +2287,7 @@
   }
 
   /* ---------------- roteamento ---------------- */
-  const ROTAS = { inicio: renderInicio, colecao: renderColecao, mural: renderMural, tarefas: renderTarefas, musicas: renderMusicas, correios: () => TC.renderCorreios(), radar: () => TR.renderRadar(), imagens: renderImagens, biblioteca: renderBiblioteca, estudos: renderEstudos, links: renderLinks,
+  const ROTAS = { inicio: renderInicio, colecao: renderColecao, mural: renderMural, tarefas: renderTarefas, musicas: renderMusicas, correios: () => TC.renderCorreios(), radar: () => TR.renderRadar(), ponto: () => TPo.renderPonto(), imagens: renderImagens, biblioteca: renderBiblioteca, estudos: renderEstudos, links: renderLinks,
     agenda: renderAgenda, wishlist: renderWishlist, gastos: renderGastos, lembretes: renderLembretes, curriculo: renderCurriculo, perfil: renderPerfil, config: renderConfig };
   function rotaAtual() { return location.hash.replace(/^#\/?/, '').split('/'); }
   function render(focar) {
@@ -2411,6 +2411,16 @@
       case 'sel-todos': { const todos = cartoesSel().map(idCartao); UI.sel = UI.sel.length === todos.length ? [] : todos; return render(); }
       case 'sel-enviar': return UI.sel.length ? TC.abrirEnvio(UI.sel.slice()) : undefined;
       case 'correios-enviar': fecharMenu(); return TC.abrirEnvio([id]);
+      case 'ponto-agora': return TPo.agora();
+      case 'ponto-editar': return TPo.editar(b.dataset.d);
+      case 'ponto-fechar': return TPo.fechar();
+      case 'ponto-config': return TPo.alternarConfig();
+      case 'ponto-prev': return TPo.navegar(-1);
+      case 'ponto-next': return TPo.navegar(1);
+      case 'ponto-hoje': return TPo.navegar(0);
+      case 'ponto-avisos': return TPo.alternarAvisos();
+      case 'ponto-limpar': return TPo.limparDia(b.dataset.d);
+      case 'ponto-preset': return TPo.aplicarPreset(b.dataset.p);
       case 'radar-atualizar': return TR.atualizar(b.dataset.a || null);
       case 'radar-vistos': return TR.marcarVistos(b.dataset.a || null);
       case 'radar-pausar': return TR.pausar(b.dataset.a);
@@ -2917,6 +2927,8 @@
       UI.modal = null; ok('Grupo guardado.', 'folder'); return render();
     }
     if (tipo === 'correios-enviar') return TC.enviarForm(d);
+    if (tipo === 'ponto-dia') return TPo.salvarDia(d, f.dataset.d);
+    if (tipo === 'ponto-config') return TPo.salvarConfig(d);
     if (tipo === 'radar-novo') { TR.adicionar(d); f.reset(); return; }
     if (tipo === 'correios-amigo') { TC.adicionarAmigo(d.codigo); f.reset(); return; }
     if (tipo === 'mover-lote') {
@@ -3384,6 +3396,7 @@
 
   /* ---------------- conta Google e sincronização com a nuvem ----------------
      Mora em assets/js/conta.js. Aqui só o ligamos ao estado e às utilidades do app. */
+  const TPo = window.TybaPonto({ S: () => S, UI, main, esc: (...a) => esc(...a), ic: (...a) => ic(...a), btn: (...a) => btn(...a), btnIco: (...a) => btnIco(...a), toast: (...a) => toast(...a), salvar: (...a) => salvar(...a), render: (...a) => render(...a) });
   const TR = window.TybaRadar({ S: () => S, UI, main, esc: (...a) => esc(...a), ic: (...a) => ic(...a), btn: (...a) => btn(...a), btnIco: (...a) => btnIco(...a), toast: (...a) => toast(...a), agora: (...a) => agora(...a), uid: (...a) => uid(...a), salvar: (...a) => salvar(...a), render: (...a) => render(...a), vazio: (...a) => vazio(...a),
     guardarLink: (url, titulo) => { guardarLinkRapido(url, 'link'); const i = S.itens.find((x) => x.tipo === 'link' && x.url === url); if (i && titulo) { i.titulo = String(titulo).slice(0, 120); salvar(); } } });
   const TC = window.TybaCorreios({ S: () => S, UI, main, esc: (...a) => esc(...a), ic: (...a) => ic(...a), btn: (...a) => btn(...a), btnIco: (...a) => btnIco(...a), toast: (...a) => toast(...a), agora: (...a) => agora(...a), uid: (...a) => uid(...a), salvar: (...a) => salvar(...a), render: (...a) => render(...a), item: (...a) => item(...a), nomeTipo: (...a) => nomeTipo(...a), icoTipo: (...a) => icoTipo(...a), tituloItem: (...a) => tituloItem(...a), fmtDataHora: (...a) => fmtDataHora(...a), vazio: (...a) => vazio(...a), conta: (...a) => conta(...a), migrar: (...a) => migrar(...a), abrirModal: (...a) => abrirModal(...a) });
@@ -3429,6 +3442,6 @@
     }
     pintarAvisoPwa();
     TR.ligar();
-    window.__meuEspaco = { get estado() { return S; }, get ui() { return UI; }, pet: PETS[0], pets: PETS, correios: TC, radar: TR };
+    window.__meuEspaco = { get estado() { return S; }, get ui() { return UI; }, pet: PETS[0], pets: PETS, correios: TC, radar: TR, ponto: TPo };
   })();
 })();
